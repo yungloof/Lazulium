@@ -26,6 +26,7 @@ export const SocialAccountCard: React.FC<{ fallbackName?: string }> = ({ fallbac
   const [confirmClearSync, setConfirmClearSync] = useState(false);
   const [notifyPlaying, setNotifyPlaying] = useState(true);
   const [notifyReactions, setNotifyReactions] = useState(true);
+  const [steamLookup, setSteamLookup] = useState(false);
 
   useEffect(() => {
     window.electronAPI
@@ -33,6 +34,7 @@ export const SocialAccountCard: React.FC<{ fallbackName?: string }> = ({ fallbac
       .then((s) => {
         setNotifyPlaying(s.socialNotifyPlaying !== 'false');
         setNotifyReactions(s.socialNotifyReactions !== 'false');
+        setSteamLookup(s.socialSteamFriendsLookup === 'true');
       })
       .catch(() => undefined);
   }, []);
@@ -43,6 +45,10 @@ export const SocialAccountCard: React.FC<{ fallbackName?: string }> = ({ fallbac
   const toggleNotifyReactions = (checked: boolean) => {
     setNotifyReactions(checked);
     void window.electronAPI?.setSetting('socialNotifyReactions', String(checked));
+  };
+  const toggleSteamLookup = (checked: boolean) => {
+    setSteamLookup(checked);
+    void window.electronAPI?.socialSetSteamFriendsLookup(checked).catch(() => undefined);
   };
 
   useEffect(() => {
@@ -149,11 +155,24 @@ export const SocialAccountCard: React.FC<{ fallbackName?: string }> = ({ fallbac
             key={option.key}
             label={option.label}
             hint={option.hint}
-            checked={settings[option.key]}
+            checked={settings[option.key] ?? true}
             disabled={social.busy !== null || (option.key !== 'shareActivity' && option.key !== 'shareNowPlaying' && option.key !== 'shareProfile' && !settings.shareActivity)}
             onChange={(checked) => void social.setSetting(option.key, checked)}
           />
         ))}
+        <ToggleRow
+          label="Amigos da Steam podem me encontrar"
+          hint="Quem tem você na lista de amigos da Steam e usa o Lazulium te vê como sugestão para adicionar."
+          checked={settings.findableBySteam ?? true}
+          disabled={social.busy !== null}
+          onChange={(checked) => void social.setSetting('findableBySteam', checked)}
+        />
+        <ToggleRow
+          label="Procurar meus amigos da Steam"
+          hint="Confere no servidor quem da sua lista de amigos da Steam usa o Lazulium, para aparecer na aba Amigos. A lista não fica guardada lá. Vale só neste PC."
+          checked={steamLookup}
+          onChange={toggleSteamLookup}
+        />
         <ToggleRow
           label="Avisar quando um amigo começar a jogar"
           hint="Um aviso no Lazulium (ou do Windows, com o app minimizado). Vale só neste PC."

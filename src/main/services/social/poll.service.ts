@@ -1,10 +1,12 @@
-import { SocialFriend, SocialNotification } from '@shared/types/social';
+import { FriendRequest, SocialFriend, SocialNotification } from '@shared/types/social';
 import { socialService } from './social.service';
 import { CallsPoll, callsService } from './calls.service';
 import { reactionsService } from './reactions.service';
+import { friendRequestsService } from './friend-requests.service';
 import { PollDue, PollPart, bringForward, nextTickIn, partsDue } from './poll-plan';
 
-// Consulta de fundo da conta Lazulium: chamadas, amigos e avisos num pedido só (/v1/me/poll).
+// Consulta de fundo da conta Lazulium: chamadas, amigos, avisos e pedidos de amizade num pedido só (/v1/me/poll).
+// Os pedidos de amizade vão junto com os avisos (mesmo ritmo).
 // Cada parte tem o seu ritmo (chamadas pelo calls.service; amigos e avisos a cada 90 s) e as que vencem
 // perto uma da outra vão juntas. Servidor antigo, sem a rota: volta às rotas separadas.
 
@@ -18,6 +20,7 @@ interface PollResponse {
   calls?: CallsPoll;
   friends?: SocialFriend[];
   notifications?: SocialNotification[];
+  requests?: { incoming: FriendRequest[] };
 }
 
 class PollService {
@@ -30,6 +33,7 @@ class PollService {
     const now = Date.now();
     this.due = { calls: now + FIRST_CALLS_MS, friends: now + FIRST_FRIENDS_MS, notifications: now + FIRST_NOTIFICATIONS_MS };
     callsService.setWake((ms) => this.wake('calls', ms));
+    friendRequestsService.setFriendsChangedHook(() => this.wake('friends', 0));
     this.schedule();
   }
 
@@ -57,6 +61,7 @@ class PollService {
       if (parts.length === 0) return;
       if (!socialService.isConnected()) {
         callsService.disconnected();
+        friendRequestsService.clear();
         return;
       }
       await this.fetch(parts);
@@ -74,7 +79,8 @@ class PollService {
     const since = parts.includes('notifications') ? reactionsService.pollSince() : null;
     const wanted = parts.filter((part) => part !== 'notifications' || since !== null);
     if (!this.legacy) {
-      const query = new URLSearchParams({ parts: wanted.join(',') });
+      // Servidor antigo ignora a parte que não conhece
+      const query = new URLSearchParams({ parts: [...wanted, ...(parts.includes('notifications') ? ['requests'] : [])].join(',') });
       if (since) query.set('since', since);
       const { ok, status, data } = await socialService.apiRaw<PollResponse>('GET', `/v1/me/poll?${query}`);
       if (ok && data) return this.apply(data);
@@ -91,6 +97,7 @@ class PollService {
     if (data.calls) callsService.apply(data.calls);
     if (Array.isArray(data.friends)) await socialService.receiveFriends(data.friends);
     if (data.notifications) reactionsService.receive(data.notifications);
+    if (data.requests) friendRequestsService.receive(data.requests.incoming);
   }
 }
 

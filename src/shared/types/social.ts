@@ -80,7 +80,34 @@ export interface SocialSettings {
   shareAchievements: boolean;
   shareReviews: boolean;            // Notas e resenhas
   shareNowPlaying: boolean;
+  findableBySteam?: boolean;        // Amigos da Steam que usam o Lazulium te veem como sugestão. Servidor antigo não manda (vale ligado)
 }
+
+// ---------- Amigos da Steam e pedidos de amizade ----------
+
+// Amigo da Steam que já usa o Lazulium (achado pela lista de amigos que a Steam guarda no PC)
+export interface SteamFriendSuggestion extends SocialUser {
+  request: 'sent' | 'received' | null;   // Seu pedido esperando resposta, ou o dela esperando a sua
+}
+
+export interface SteamFriendsResult {
+  // off: ainda não autorizou procurar neste PC; no-steam: sem a lista de amigos da Steam aqui
+  state: 'off' | 'no-steam' | 'ok';
+  people: SteamFriendSuggestion[];
+}
+
+export interface FriendRequest {
+  user: SocialUser;
+  at: string;
+}
+
+// main -> renderer: pedidos esperando a sua resposta; fresh traz o texto do aviso, quando acabou de chegar pedido
+export interface FriendRequestsEvent {
+  incoming: FriendRequest[];
+  fresh: string[];
+}
+
+export type FriendRequestResult = { status: 'sent' } | { status: 'friends'; friend: SocialUser };
 
 export interface SocialNowPlaying {
   gameKey: string;

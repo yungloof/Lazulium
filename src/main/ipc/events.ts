@@ -15,6 +15,7 @@ import { librarySyncService } from '../services/social/sync.service';
 import { presenceService } from '../services/social/presence.service';
 import { callsService } from '../services/social/calls.service';
 import { reactionsService } from '../services/social/reactions.service';
+import { friendRequestsService } from '../services/social/friend-requests.service';
 import { epicAccountService } from '../services/accounts/epic-account.service';
 import { WindowGetter } from './helpers';
 
@@ -70,6 +71,7 @@ export function registerRendererEvents(getMainWindow: WindowGetter): void {
   presenceService.setListener((state) => sendToRenderer(IPC_CHANNELS.SOCIAL_PRESENCE_CHANGED, state));
   callsService.setListener((event) => sendToRenderer(IPC_CHANNELS.SOCIAL_CALL_EVENT, event));
   reactionsService.setListener((event) => sendToRenderer(IPC_CHANNELS.SOCIAL_NOTIFICATIONS_CHANGED, event));
+  friendRequestsService.setListener((event) => sendToRenderer(IPC_CHANNELS.SOCIAL_FRIEND_REQUESTS_CHANGED, event));
 
   backupService.setBackupListener((event) => {
     sendToRenderer(IPC_CHANNELS.CLOUDSYNC_BACKUP_EVENT, event);

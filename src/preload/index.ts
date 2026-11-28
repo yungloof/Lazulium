@@ -7,7 +7,7 @@ import { EmulatorConfig, Game, GameLog, GamePlatform } from '@shared/types/game'
 import { BackupEvent, GameSaveConfig } from '@shared/types/cloudsync';
 import { AccountService } from '@shared/types/accounts';
 import { ProfileCustom, ProfileMediaKind, ProfileWebLink } from '@shared/types/profile';
-import { CallEvent, PresenceState, SocialNotificationsEvent, SocialStatus } from '@shared/types/social';
+import { CallEvent, FriendRequestsEvent, PresenceState, SocialNotificationsEvent, SocialStatus } from '@shared/types/social';
 import { SyncStatusState } from '@shared/types/sync';
 import { CategoryRule } from '@shared/types/categories';
 
@@ -272,6 +272,17 @@ const electronAPI: ElectronAPI = {
     const subscription = (_event: Electron.IpcRendererEvent, event: SocialNotificationsEvent) => callback(event);
     ipcRenderer.on(IPC_CHANNELS.SOCIAL_NOTIFICATIONS_CHANGED, subscription);
     return () => ipcRenderer.removeListener(IPC_CHANNELS.SOCIAL_NOTIFICATIONS_CHANGED, subscription);
+  },
+  socialGetSteamFriends: (force) => ipcRenderer.invoke(IPC_CHANNELS.SOCIAL_STEAM_FRIENDS, force),
+  socialSetSteamFriendsLookup: (enabled) => ipcRenderer.invoke(IPC_CHANNELS.SOCIAL_STEAM_FRIENDS_LOOKUP, enabled),
+  socialGetFriendRequests: (refresh) => ipcRenderer.invoke(IPC_CHANNELS.SOCIAL_FRIEND_REQUESTS, refresh),
+  socialSendFriendRequest: (userId) => ipcRenderer.invoke(IPC_CHANNELS.SOCIAL_FRIEND_REQUEST_SEND, userId),
+  socialAcceptFriendRequest: (userId) => ipcRenderer.invoke(IPC_CHANNELS.SOCIAL_FRIEND_REQUEST_ACCEPT, userId),
+  socialDeclineFriendRequest: (userId) => ipcRenderer.invoke(IPC_CHANNELS.SOCIAL_FRIEND_REQUEST_DECLINE, userId),
+  onFriendRequests: (callback: (event: FriendRequestsEvent) => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent, event: FriendRequestsEvent) => callback(event);
+    ipcRenderer.on(IPC_CHANNELS.SOCIAL_FRIEND_REQUESTS_CHANGED, subscription);
+    return () => ipcRenderer.removeListener(IPC_CHANNELS.SOCIAL_FRIEND_REQUESTS_CHANGED, subscription);
   },
   socialGetGroupLists: () => ipcRenderer.invoke(IPC_CHANNELS.SOCIAL_GROUP_LISTS),
   socialGetGroupList: (listId) => ipcRenderer.invoke(IPC_CHANNELS.SOCIAL_GROUP_LIST_GET, listId),

@@ -1571,3 +1571,113 @@ test('atividades: resenha e nota deduplicadas no envio, no feed, no perfil e na 
   const remaining = s.env.DB.raw.prepare('SELECT id FROM activities WHERE user_id = ? ORDER BY at DESC').all(b.user.id).map((r) => r.id);
   assert.deepEqual(remaining, ['rat-2', 'rev-3', 'played-legacy', 'finished-legacy']);
 });
+
+test('amigos da Steam: quem tem conta aparece, pede amizade e vira amigo sem código', async (t) => {
+  const steam = fakeSteam();
+  t.after(steam.restore);
+  const s = setup();
+  const a = await login(s, '76561198000000001');
+  const b = await login(s, '76561198000000002');
+  const c = await login(s, '76561198000000003');
+  const d = await login(s, '76561198000000004');
+  const lookup = (who, steamIds) => s.call('POST', '/v1/friends/steam', { token: who.token, body: { steamIds } });
+
+  // Só quem tem conta; repetido, inválido e a própria conta não contam
+  const found = await lookup(a, ['76561198000000002', '76561198000000002', '76561198000000003', '76561198000000099', 'lixo', '76561198000000001']);
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.body.people.map((p) => p.id).sort(), [b.user.id, c.user.id].sort());
+  assert.ok(found.body.people.every((p) => p.request === null && !('steamId' in p)));
+  assert.deepEqual((await lookup(a, [])).body, { people: [] });
+
+  // A pede a B: B vê o pedido (também na consulta única) e a sugestão de A como "recebido"
+  assert.deepEqual((await s.call('POST', '/v1/friends/requests', { token: a.token, body: { userId: b.user.id } })).body, { status: 'sent' });
+  assert.equal((await lookup(a, ['76561198000000002'])).body.people[0].request, 'sent');
+  const forB = await s.call('GET', '/v1/friends/requests', { token: b.token });
+  assert.deepEqual(forB.body.incoming.map((r) => r.user.id), [a.user.id]);
+  assert.deepEqual((await s.call('GET', '/v1/friends/requests', { token: a.token })).body.outgoing, [b.user.id]);
+  assert.equal((await lookup(b, ['76561198000000001'])).body.people[0].request, 'received');
+  const poll = await s.call('GET', '/v1/me/poll?parts=requests', { token: b.token });
+  assert.deepEqual(poll.body.requests.incoming.map((r) => r.user.id), [a.user.id]);
+
+  // B aceita: amizade feita, pedido some e A sai das sugestões de B
+  const accepted = await s.call('POST', `/v1/friends/requests/${a.user.id}/accept`, { token: b.token });
+  assert.equal(accepted.body.friend.id, a.user.id);
+  assert.deepEqual((await s.call('GET', '/v1/friends', { token: a.token })).body.friends.map((f) => f.id), [b.user.id]);
+  assert.equal((await s.call('GET', '/v1/friends/requests', { token: b.token })).body.incoming.length, 0);
+  assert.equal((await lookup(b, ['76561198000000001'])).body.people.length, 0);
+  assert.equal((await s.call('POST', `/v1/friends/requests/${a.user.id}/accept`, { token: b.token })).status, 404);
+
+  // Os dois pedindo um ao outro: vira amizade no segundo pedido
+  await s.call('POST', '/v1/friends/requests', { token: a.token, body: { userId: c.user.id } });
+  const mutual = await s.call('POST', '/v1/friends/requests', { token: c.token, body: { userId: a.user.id } });
+  assert.equal(mutual.body.status, 'friends');
+  assert.equal(mutual.body.friend.id, a.user.id);
+  assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM friend_requests').get().n, 0);
+  assert.equal((await s.call('POST', '/v1/friends/requests', { token: a.token, body: { userId: c.user.id } })).body.status, 'friends');
+
+  // Recusar some sem aviso; desistir do próprio pedido também
+  await s.call('POST', '/v1/friends/requests', { token: d.token, body: { userId: a.user.id } });
+  assert.deepEqual((await s.call('DELETE', `/v1/friends/requests/${d.user.id}`, { token: a.token })).body, { ok: true });
+  assert.equal((await s.call('GET', '/v1/friends/requests', { token: a.token })).body.incoming.length, 0);
+  await s.call('POST', '/v1/friends/requests', { token: d.token, body: { userId: a.user.id } });
+  await s.call('DELETE', `/v1/friends/requests/${a.user.id}`, { token: d.token });
+  assert.equal((await s.call('GET', '/v1/friends/requests', { token: d.token })).body.outgoing.length, 0);
+
+  // Quem desliga "Amigos da Steam podem me encontrar" some das sugestões e não recebe pedido
+  const me = await s.call('PATCH', '/v1/me', { token: d.token, body: { settings: { findableBySteam: false } } });
+  assert.equal(me.body.settings.findableBySteam, false);
+  assert.equal((await lookup(a, ['76561198000000004'])).body.people.length, 0);
+  assert.equal((await s.call('POST', '/v1/friends/requests', { token: a.token, body: { userId: d.user.id } })).status, 404);
+  // Mas o pedido que ela mesma mandou continua valendo para quem recebeu
+  await s.call('POST', '/v1/friends/requests', { token: d.token, body: { userId: a.user.id } });
+  assert.equal((await lookup(a, ['76561198000000004'])).body.people[0].request, 'received');
+
+  // Bloquear apaga os pedidos e esconde a pessoa dos dois lados, sem revelar o bloqueio
+  await s.call('POST', `/v1/friends/${d.user.id}/block`, { token: a.token });
+  assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? OR to_id = ?').get(d.user.id, d.user.id).n, 0);
+  await s.call('PATCH', '/v1/me', { token: d.token, body: { settings: { findableBySteam: true } } });
+  assert.equal((await lookup(d, ['76561198000000001'])).body.people.length, 0);
+  assert.equal((await s.call('POST', '/v1/friends/requests', { token: d.token, body: { userId: a.user.id } })).status, 404);
+
+  // Pedido inválido
+  assert.equal((await s.call('POST', '/v1/friends/requests', { token: a.token, body: { userId: a.user.id } })).status, 400);
+  assert.equal((await s.call('POST', '/v1/friends/requests', { token: a.token, body: { userId: 'x' } })).status, 400);
+
+  // Apagar a conta leva os pedidos dela e o contador de buscas
+  await s.call('POST', '/v1/friends/requests', { token: b.token, body: { userId: c.user.id } });
+  await s.call('DELETE', '/v1/me', { token: b.token });
+  assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? OR to_id = ?').get(b.user.id, b.user.id).n, 0);
+  assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM steam_lookups WHERE user_id = ?').get(b.user.id).n, 0);
+});
+
+test('amigos da Steam: busca limitada por hora, para ninguém varrer contas', async (t) => {
+  const steam = fakeSteam();
+  t.after(steam.restore);
+  const s = setup();
+  const a = await login(s, '76561198000000001');
+  const b = await login(s, '76561198000000002');
+  const lookup = (who) => s.call('POST', '/v1/friends/steam', { token: who.token, body: { steamIds: ['76561198000000002', '76561198000000001'] } });
+  for (let i = 0; i < 20; i++) assert.equal((await lookup(a)).status, 200);
+  const limited = await lookup(a);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.body.error, 'too_many_lookups');
+  // Lista vazia não conta; outra conta tem o próprio limite
+  assert.equal((await s.call('POST', '/v1/friends/steam', { token: a.token, body: { steamIds: [] } })).status, 200);
+  assert.equal((await lookup(b)).status, 200);
+  // Hora nova: volta a valer (a limpeza de hora em hora apaga as horas passadas)
+  s.env.DB.raw.prepare('UPDATE steam_lookups SET hour = hour - 1').run();
+  assert.equal((await lookup(a)).status, 200);
+  s.env.DB.raw.prepare('UPDATE steam_lookups SET hour = hour - 1').run();
+  await worker.scheduled({}, s.env);
+  assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM steam_lookups').get().n, 0);
+});
+
+test('amigos da Steam: banco de antes da 3.5 ganha a tabela pela migração', () => {
+  const s = setup();
+  s.env.DB.raw.exec('DROP TABLE friend_requests; DROP TABLE steam_lookups');
+  const migrationPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations', '2026-11-friend-requests.sql');
+  s.env.DB.raw.exec(readFileSync(migrationPath, 'utf8'));
+  s.env.DB.raw.exec(readFileSync(migrationPath, 'utf8'));
+  assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM friend_requests').get().n, 0);
+  assert.equal(s.env.DB.raw.prepare('SELECT COUNT(*) AS n FROM steam_lookups').get().n, 0);
+});

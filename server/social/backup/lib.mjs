@@ -25,6 +25,7 @@ export const EXCLUDED_TABLES = new Set([
   'calls',
   'now_playing',
   'user_sync',
+  'steam_lookups',
 ]);
 
 const MAGIC = Buffer.from('LZBK');

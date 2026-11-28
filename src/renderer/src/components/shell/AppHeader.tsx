@@ -8,6 +8,7 @@ import { scanLibraries } from '../../utils/gameActions';
 import { focusRing } from '../ui';
 import { UpdateIndicator } from './UpdateIndicator';
 import { StatusMenu } from './StatusMenu';
+import { useFriendRequestsStore } from '../../stores/useFriendRequestsStore';
 import { useReactionsStore } from '../../stores/useReactionsStore';
 
 const TABS: { label: string; view: AppView }[] = [
@@ -26,7 +27,8 @@ const actionButton = `w-8 h-8 flex items-center justify-center rounded-lg text-s
 export const AppHeader: React.FC = () => {
   const view = useUiStore((s) => s.view);
   const isScanning = useLibraryStore((s) => s.isScanning);
-  const unread = useReactionsStore((s) => s.notifications?.unread ?? 0);
+  // Avisos de curtida e comentário sem ler, mais os pedidos de amizade esperando resposta
+  const unread = useReactionsStore((s) => s.notifications?.unread ?? 0) + useFriendRequestsStore((s) => s.incoming.length);
   const sidebarCollapsed = useLibraryViewStore((s) => s.sidebarCollapsed);
   const isLibrary = view === 'home' || view === 'game';
 

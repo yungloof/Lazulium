@@ -235,6 +235,7 @@ O que a pessoa arruma (Diário, categorias, listas, favoritos) passa a valer em 
 - [x] Diário, categorias, listas e favoritos entre PCs, com consentimento próprio e `docs/privacidade.md` atualizada antes (`GET`/`PUT`/`DELETE /v1/me/sync`, mescla item a item com lápides e backup pré-sincronização).
 - [x] Listas em grupo: quem cria convida amigos, todos adicionam, removem e reordenam jogos pelo nome ou Steam AppID e conversam nos comentários (`kind: 'list'`).
 - [x] Aba Diário na vitrine da web (`web/profile/index.html`): registros agrupados por mês e filtros por status, respeitando *Notas e resenhas*, *Horas jogadas*, jogos ocultos e sem anotações pessoais.
+- [x] Amigos da Steam que já usam o Lazulium aparecem na aba Amigos para adicionar sem código, com pedidos de amizade (3.5.0; busca só com consentimento neste PC e `docs/privacidade.md` atualizada).
 
 **Lançamento**
 - [x] Release `v3.0.0` no GitHub (14/11/2026), com atualização automática pelo `latest.yml`.

@@ -46,6 +46,13 @@ const CALL_RING_MS = 2 * 60_000;               // Entregue depois disso, chega c
 const CALL_TTL_MS = DAY_MS;
 export const CALL_ANSWERS = ['yes', 'no', 'busy'];
 const UUID = /^[0-9a-f-]{36}$/;
+const STEAM_ID64 = /^7656119\d{10}$/;
+const MAX_STEAM_FRIEND_IDS = 2_000;     // Lista de amigos da Steam (o limite dela fica perto disso)
+const MAX_STEAM_SUGGESTIONS = 200;
+const MAX_OUTGOING_REQUESTS = 300;      // Pedidos esperando resposta, por pessoa
+const MAX_INCOMING_REQUESTS = 100;
+const FRIEND_REQUEST_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const STEAM_LOOKUPS_PER_HOUR = 20;     // O app guarda a resposta por 5 minutos; isso só barra quem varre contas
 // Biblioteca resumida (página do jogo com os amigos)
 const MAX_LIBRARY_GAMES_PER_POST = 100;
 const MAX_LIBRARY_REMOVED_PER_POST = 500;
@@ -88,7 +95,8 @@ const SINGLETON_ACTIVITY_KINDS = new Set(['reviewed', 'rated']);
 const STATUS_ACTIVITY_KINDS = new Set(['started', 'finished', 'completed', 'dropped']);
 const ACTIVITY_MERGE_WINDOW_MS = 6 * 60 * 60 * 1000;
 const DEDUPE_SINGLETON_SQL = `(a.kind NOT IN ('reviewed', 'rated') OR NOT EXISTS (SELECT 1 FROM activities newer WHERE newer.user_id = a.user_id AND newer.kind = a.kind AND newer.game_key = a.game_key AND (newer.at > a.at OR (newer.at = a.at AND newer.id > a.id))))`;
-export const DEFAULT_SETTINGS = { shareProfile: true, shareActivity: true, sharePlaytime: true, shareAchievements: true, shareReviews: true, shareNowPlaying: true };
+// findableBySteam: quem é seu amigo na Steam e usa o Lazulium te vê como sugestão e pode te mandar pedido
+export const DEFAULT_SETTINGS = { shareProfile: true, shareActivity: true, sharePlaytime: true, shareAchievements: true, shareReviews: true, shareNowPlaying: true, findableBySteam: true };
 // Qual chave de privacidade libera cada tipo de evento
 const KIND_SETTING = {
   played: 'sharePlaytime',
@@ -284,7 +292,7 @@ async function handleExchange(request, env) {
     .bind(await sha256(token), row.user_id, nowIso(), later(SESSION_TTL_MS))
     .run();
   const user = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(row.user_id).first();
-  return json({ token, user: publicUser(user), settings: parseSettings(user.settings) });
+  return json({ token, user: { ...publicUser(user), steamId: user.steam_id }, settings: parseSettings(user.settings) });
 }
 
 // ---------- Sessão ----------
@@ -392,6 +400,8 @@ async function handleMe(request, env, auth) {
         'UPDATE group_list_items SET added_by = NULL WHERE added_by = ?1',
         'DELETE FROM friend_mutes WHERE user_id = ?1 OR friend_id = ?1',
         'DELETE FROM blocks WHERE user_id = ?1 OR blocked_id = ?1',
+        'DELETE FROM friend_requests WHERE from_id = ?1 OR to_id = ?1',
+        'DELETE FROM steam_lookups WHERE user_id = ?',
         'DELETE FROM users WHERE id = ?'
       ]
         .map((sql) => env.DB.prepare(sql).bind(user.id))
@@ -594,10 +604,115 @@ async function handleAccept(request, env, auth) {
   // O convite vale para uma pessoa: some ao ser usado (código que vazou não vira amizade com estranhos)
   await env.DB.batch([
     env.DB.prepare('INSERT OR IGNORE INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?)').bind(a, b, nowIso()),
-    env.DB.prepare('DELETE FROM invites WHERE code = ?').bind(code)
+    env.DB.prepare('DELETE FROM invites WHERE code = ?').bind(code),
+    env.DB.prepare('DELETE FROM friend_requests WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)').bind(a, b)
   ]);
   const friend = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(invite.user_id).first();
   return json({ friend: publicUser(friend) });
+}
+
+// ---------- Amigos da Steam e pedidos de amizade ----------
+
+// Quem da lista de amigos da Steam (que o app lê no PC) já tem conta. A lista não é guardada: só serve para esta resposta.
+// Fica de fora quem já é amigo, quem está bloqueado (por qualquer lado) e quem desligou "Amigos da Steam podem me encontrar".
+async function handleSteamFriends(request, env, auth) {
+  if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed');
+  const body = await readJson(request, 80_000);
+  const ids = [...new Set((Array.isArray(body?.steamIds) ? body.steamIds : []).filter((id) => typeof id === 'string' && STEAM_ID64.test(id)))].slice(
+    0,
+    MAX_STEAM_FRIEND_IDS
+  );
+  if (ids.length === 0) return json({ people: [] });
+  const hour = Math.floor(Date.now() / 3_600_000);
+  const used = await env.DB.prepare(
+    `INSERT INTO steam_lookups (user_id, hour, count) VALUES (?1, ?2, 1)
+     ON CONFLICT (user_id) DO UPDATE SET count = CASE WHEN hour = ?2 THEN count + 1 ELSE 1 END, hour = ?2
+     RETURNING count`
+  )
+    .bind(auth.user.id, hour)
+    .first();
+  if ((used?.count ?? 0) > STEAM_LOOKUPS_PER_HOUR) throw new HttpError(429, 'too_many_lookups');
+  const { results } = await env.DB.prepare(
+    `SELECT u.*,
+            EXISTS (SELECT 1 FROM friend_requests r WHERE r.from_id = ?1 AND r.to_id = u.id) AS sent,
+            EXISTS (SELECT 1 FROM friend_requests r WHERE r.from_id = u.id AND r.to_id = ?1) AS received
+     FROM users u
+     WHERE u.steam_id IN (SELECT value FROM json_each(?2)) AND u.id != ?1
+       AND NOT EXISTS (SELECT 1 FROM friendships f WHERE (f.user_a = ?1 AND f.user_b = u.id) OR (f.user_a = u.id AND f.user_b = ?1))
+       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.user_id = ?1 AND b.blocked_id = u.id) OR (b.user_id = u.id AND b.blocked_id = ?1))
+     ORDER BY u.last_seen_at DESC LIMIT ?3`
+  )
+    .bind(auth.user.id, JSON.stringify(ids), MAX_STEAM_SUGGESTIONS)
+    .all();
+  const people = results
+    .filter((row) => row.received || parseSettings(row.settings).findableBySteam)
+    .map((row) => ({ ...publicUser(row), request: row.received ? 'received' : row.sent ? 'sent' : null }));
+  return json({ people });
+}
+
+async function befriend(env, a, b) {
+  const [x, y] = a < b ? [a, b] : [b, a];
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO friendships (user_a, user_b, created_at) VALUES (?, ?, ?)').bind(x, y, nowIso()),
+    env.DB.prepare('DELETE FROM friend_requests WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)').bind(x, y)
+  ]);
+}
+
+// Pedidos que esperam a minha resposta (de quem eu bloqueei não aparece) e os meus que esperam a dos outros
+async function friendRequestsOf(env, me) {
+  const [incoming, outgoing] = await Promise.all([
+    env.DB.prepare(
+      `SELECT u.*, r.created_at AS requested_at FROM friend_requests r JOIN users u ON u.id = r.from_id
+       WHERE r.to_id = ?1 AND r.from_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id = ?1) ORDER BY r.created_at DESC LIMIT ?2`
+    )
+      .bind(me, MAX_INCOMING_REQUESTS)
+      .all(),
+    env.DB.prepare('SELECT to_id FROM friend_requests WHERE from_id = ?').bind(me).all()
+  ]);
+  return {
+    incoming: incoming.results.map((row) => ({ user: publicUser(row), at: row.requested_at })),
+    outgoing: outgoing.results.map((row) => row.to_id)
+  };
+}
+
+// POST { userId }: pede amizade. Se a pessoa já tinha pedido a sua, vira amizade na hora.
+async function handleFriendRequests(request, env, auth) {
+  const me = auth.user.id;
+  if (request.method === 'GET') return json(await friendRequestsOf(env, me));
+  if (request.method !== 'POST') throw new HttpError(405, 'method_not_allowed');
+  const body = await readJson(request, 500);
+  const otherId = typeof body?.userId === 'string' && UUID.test(body.userId) ? body.userId : null;
+  if (!otherId || otherId === me) throw new HttpError(400, 'invalid_user');
+  const other = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(otherId).first();
+  // Bloqueado (por qualquer lado) parece "não encontrado": ninguém fica sabendo do bloqueio por aqui
+  if (!other || (await isBlocked(env, me, otherId))) throw new HttpError(404, 'not_found');
+  if (await areFriends(env, me, otherId)) return json({ status: 'friends', friend: publicUser(other) });
+  if (await env.DB.prepare('SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ?').bind(otherId, me).first()) {
+    await befriend(env, me, otherId);
+    return json({ status: 'friends', friend: publicUser(other) });
+  }
+  if (!parseSettings(other.settings).findableBySteam) throw new HttpError(404, 'not_found');
+  const pending = await env.DB.prepare('SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ?').bind(me).first();
+  if ((pending?.n ?? 0) >= MAX_OUTGOING_REQUESTS) throw new HttpError(429, 'too_many_requests');
+  await env.DB.prepare('INSERT OR IGNORE INTO friend_requests (from_id, to_id, created_at) VALUES (?, ?, ?)').bind(me, otherId, nowIso()).run();
+  return json({ status: 'sent' });
+}
+
+// POST .../accept: aceita o pedido da pessoa. DELETE: recusa o dela ou desiste do seu (sem aviso para ninguém)
+async function handleFriendRequestAction(request, env, auth, otherId, action) {
+  const me = auth.user.id;
+  if (action === 'accept' && request.method === 'POST') {
+    const req = await env.DB.prepare('SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ?').bind(otherId, me).first();
+    const other = req && !(await isBlocked(env, me, otherId)) ? await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(otherId).first() : null;
+    if (!other) throw new HttpError(404, 'request_not_found');
+    await befriend(env, me, otherId);
+    return json({ friend: publicUser(other) });
+  }
+  if (!action && request.method === 'DELETE') {
+    await env.DB.prepare('DELETE FROM friend_requests WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)').bind(me, otherId).run();
+    return json({ ok: true });
+  }
+  throw new HttpError(405, 'method_not_allowed');
 }
 
 function nowPlayingOf(row, settings) {
@@ -677,6 +792,7 @@ async function handleBlock(env, auth, otherId) {
     q('DELETE FROM view_links WHERE owner_id = ?1 AND token IN (SELECT token FROM view_viewers WHERE viewer_id = ?2)', me, otherId),
     q('DELETE FROM view_viewers WHERE viewer_id = ? AND token NOT IN (SELECT token FROM view_links)', otherId),
     q('DELETE FROM friend_mutes WHERE (user_id = ?1 AND friend_id = ?2) OR (user_id = ?2 AND friend_id = ?1)', me, otherId),
+    q('DELETE FROM friend_requests WHERE (from_id = ?1 AND to_id = ?2) OR (from_id = ?2 AND to_id = ?1)', me, otherId),
     q('INSERT OR IGNORE INTO blocks (user_id, blocked_id, created_at) VALUES (?, ?, ?)', me, otherId, nowIso())
   ]);
   return json({ ok: true });
@@ -1315,7 +1431,7 @@ async function handleCallCreate(request, env, auth) {
 // Uma consulta traz as chamadas novas para mim e as respostas das minhas; cada uma chega uma vez só
 // GET /v1/me/poll?parts=calls,friends,notifications[&since=]: o app pergunta tudo de uma vez,
 // e só as partes que venceram (corta pedidos no plano grátis). As rotas antigas continuam.
-const POLL_PARTS = ['calls', 'friends', 'notifications'];
+const POLL_PARTS = ['calls', 'friends', 'notifications', 'requests'];
 
 async function handlePoll(request, url, env, auth) {
   if (request.method !== 'GET') throw new HttpError(405, 'method_not_allowed');
@@ -1325,6 +1441,7 @@ async function handlePoll(request, url, env, auth) {
   if (parts.has('calls')) out.calls = await (await handleCalls(env, auth)).json();
   if (parts.has('friends')) out.friends = (await (await handleFriends(request, env, auth)).json()).friends;
   if (parts.has('notifications')) out.notifications = (await (await handleNotifications(url, env, auth)).json()).items;
+  if (parts.has('requests')) out.requests = { incoming: (await friendRequestsOf(env, auth.user.id)).incoming };
   return json(out);
 }
 
@@ -2149,6 +2266,10 @@ async function route(request, env) {
   if (mediaPut) return handleMediaUpload(request, env, auth, mediaPut[1], url.origin);
   if (path === '/v1/friends/invite') return handleInvite(request, env, auth);
   if (path === '/v1/friends/accept') return handleAccept(request, env, auth);
+  if (path === '/v1/friends/steam') return handleSteamFriends(request, env, auth);
+  if (path === '/v1/friends/requests') return handleFriendRequests(request, env, auth);
+  const friendRequest = path.match(/^\/v1\/friends\/requests\/([0-9a-f-]{36})(?:\/(accept))?$/);
+  if (friendRequest) return handleFriendRequestAction(request, env, auth, friendRequest[1], friendRequest[2]);
   if (path === '/v1/friends') return handleFriends(request, env, auth);
   if (path === '/v1/friends/blocked' && request.method === 'GET') return handleBlockedList(env, auth);
   const unblock = path.match(/^\/v1\/friends\/blocked\/([0-9a-f-]{36})$/);
@@ -2203,5 +2324,7 @@ export default {
     await retryPurges(env);
     await env.DB.prepare('DELETE FROM calls WHERE created_at < ?').bind(new Date(Date.now() - CALL_TTL_MS).toISOString()).run();
     await env.DB.prepare('DELETE FROM friend_mutes WHERE until IS NOT NULL AND until < ?').bind(nowIso()).run();
+    await env.DB.prepare('DELETE FROM friend_requests WHERE created_at < ?').bind(new Date(Date.now() - FRIEND_REQUEST_TTL_MS).toISOString()).run();
+    await env.DB.prepare('DELETE FROM steam_lookups WHERE hour < ?').bind(Math.floor(Date.now() / 3_600_000)).run();
   }
 };

@@ -10,6 +10,7 @@ import { openGame } from '../utils/gameActions';
 import { ipcErrorMessage } from '../utils/ipcErrorMessage';
 import { ActivityCard } from './friends/parts';
 import { NotificationsBox } from './friends/Notifications';
+import { FriendRequestsBox, SteamFriendsBox } from './friends/SteamFriends';
 import { forgetReactions } from '../stores/useReactionsStore';
 import { PresenceAvatar, PresenceLine } from './friends/presence';
 import { BlockedBox, MutedBadge } from './friends/TakeABreak';
@@ -241,6 +242,7 @@ export const FriendsPage: React.FC = () => {
   if (!connected) return <Welcome onLogin={() => void social.login()} busy={social.busy === 'login'} error={social.error} />;
 
   const playing = friends?.filter((f) => f.nowPlaying) ?? [];
+  const friendIds = new Set((friends ?? []).map((f) => f.id));
   const visibleFeed = feed ? feed.filter((item) => matchesFeedFilter(item, feedFilter)) : null;
 
   return (
@@ -292,7 +294,7 @@ export const FriendsPage: React.FC = () => {
                 description={
                   friends?.length
                     ? 'Quando seus amigos jogarem, zerarem ou derem nota em algo, aparece aqui.'
-                    : 'Gere seu código ao lado e mande, ou cole um código que te mandaram.'
+                    : 'Adicione seus amigos da Steam que já usam o Lazulium, ou mande seu código de convite.'
                 }
               />
             </div>
@@ -341,6 +343,7 @@ export const FriendsPage: React.FC = () => {
         </section>
 
         <aside className="space-y-4">
+          <FriendRequestsBox onFriendAdded={() => void load()} />
           <NotificationsBox />
           {playing.length > 0 && (
             <section className="rounded-xl bg-emerald-500/5 border border-emerald-400/20 p-3">
@@ -359,7 +362,7 @@ export const FriendsPage: React.FC = () => {
             {friends === null ? (
               <Skeleton className="h-24 w-full" />
             ) : friends.length === 0 ? (
-              <p className="px-1 py-2 text-xs text-slate-400">Ninguém ainda. Use o convite abaixo.</p>
+              <p className="px-1 py-2 text-xs text-slate-400">Ninguém ainda. Adicione amigos da Steam ou use o convite abaixo.</p>
             ) : (
               <ul>
                 {friends.map((f) => (
@@ -368,6 +371,7 @@ export const FriendsPage: React.FC = () => {
               </ul>
             )}
           </section>
+          <SteamFriendsBox friendIds={friendIds} onFriendAdded={() => void load()} />
           <InviteBox onFriendAdded={() => void load()} />
           <BlockedBox />
         </aside>

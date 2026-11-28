@@ -33,6 +33,10 @@ import {
   ReactionThread,
   SocialNotifications,
   SocialNotificationsEvent,
+  FriendRequest,
+  FriendRequestResult,
+  FriendRequestsEvent,
+  SteamFriendsResult,
   GameFriend,
   IncomingCall,
   PresenceState,
@@ -374,6 +378,14 @@ export interface ElectronAPI {
   socialGetNotifications: () => Promise<SocialNotifications>;
   socialMarkNotificationsRead: () => Promise<SocialNotifications>;
   onSocialNotifications: (callback: (event: SocialNotificationsEvent) => void) => () => void;
+  // Amigos da Steam que usam o Lazulium (state 'off' até autorizar procurar neste PC) e pedidos de amizade
+  socialGetSteamFriends: (force?: boolean) => Promise<SteamFriendsResult>;
+  socialSetSteamFriendsLookup: (enabled: boolean) => Promise<SteamFriendsResult>;
+  socialGetFriendRequests: (refresh?: boolean) => Promise<FriendRequest[]>;
+  socialSendFriendRequest: (userId: string) => Promise<FriendRequestResult>;
+  socialAcceptFriendRequest: (userId: string) => Promise<SocialUser>;
+  socialDeclineFriendRequest: (userId: string) => Promise<void>;
+  onFriendRequests: (callback: (event: FriendRequestsEvent) => void) => () => void;
   // Listas em grupo
   socialGetGroupLists: () => Promise<GroupList[]>;
   socialGetGroupList: (listId: string) => Promise<GroupList>;

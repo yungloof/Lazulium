@@ -13,6 +13,7 @@ import { parseEditionPrefs } from '@shared/utils/editions';
 import { CALL_ANSWER_TEXT } from '@shared/utils/presence';
 import { useSocialLiveStore } from '../stores/useSocialLiveStore';
 import { useReactionsStore } from '../stores/useReactionsStore';
+import { useFriendRequestsStore } from '../stores/useFriendRequestsStore';
 
 const GAME_UPDATE_BATCH_MS = 120;
 const ASK_STATUS_AFTER_SECONDS = 10 * 60;
@@ -220,6 +221,7 @@ export function useAppEvents(): void {
       if (!connected) return;
       api.socialGetPendingCalls().then((calls) => useSocialLiveStore.getState().setIncoming(calls)).catch(() => undefined);
       api.socialGetNotifications().then((n) => useReactionsStore.getState().setNotifications(n)).catch(() => undefined);
+      api.socialGetFriendRequests().then((incoming) => useFriendRequestsStore.getState().setIncoming(incoming)).catch(() => undefined);
     };
     api.getSocialStatus().then((status) => {
       useReactionsStore.getState().setMe(status.user?.id ?? null);
@@ -255,6 +257,16 @@ export function useAppEvents(): void {
         action: { label: 'Ver', run: () => useUiStore.getState().setView('friends') }
       });
     });
+    // Pedido de amizade novo: o número na aba Amigos e um aviso
+    const offFriendRequests = api.onFriendRequests(({ incoming, fresh }) => {
+      useFriendRequestsStore.getState().setIncoming(incoming);
+      if (fresh.length === 0) return;
+      useUiStore.getState().showNotice({
+        text: fresh[0],
+        tone: 'ok',
+        action: { label: 'Ver', run: () => useUiStore.getState().setView('friends') }
+      });
+    });
     const offLibrarySync = api.onLibrarySyncApplied(() => {
       void api.getGames().then((games) => {
         if (games) useLibraryStore.getState().setGames(games);
@@ -267,6 +279,7 @@ export function useAppEvents(): void {
       offPresence();
       offCalls();
       offNotifications();
+      offFriendRequests();
       offLibrarySync();
     };
   }, []);

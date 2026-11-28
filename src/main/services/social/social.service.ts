@@ -111,7 +111,11 @@ const SERVER_ERRORS: Record<string, string> = {
   list_full: 'Essa lista chegou ao limite de jogos.',
   invalid_game: 'Esse jogo não tem um nome válido para listas em grupo.',
   cannot_remove_owner: 'Quem criou a lista não pode sair dela; se quiser, apague a lista.',
-  forbidden: 'Só quem criou a lista pode fazer essa alteração.'
+  forbidden: 'Só quem criou a lista pode fazer essa alteração.',
+  invalid_user: 'Essa pessoa não foi encontrada.',
+  request_not_found: 'Esse pedido de amizade não vale mais. A pessoa pode ter desistido.',
+  too_many_requests: 'Você tem pedidos de amizade demais esperando resposta. Espere alguns serem aceitos.',
+  too_many_lookups: 'Você procurou os amigos da Steam muitas vezes nesta hora. Tente de novo mais tarde.'
 };
 
 const CALLBACK_PAGE = `<!doctype html><meta charset="utf-8"><title>Lazulium</title>
@@ -223,6 +227,12 @@ class SocialService {
     } catch {
       return undefined;
     }
+  }
+
+  // Id da Steam da própria conta (vem de /v1/me), para achar a lista de amigos dela no PC
+  accountSteamId(): string | undefined {
+    const id = (this.cached()?.user as (SocialUser & { steamId?: unknown }) | undefined)?.steamId;
+    return typeof id === 'string' && /^7656\d{13}$/.test(id) ? id : undefined;
   }
 
   private saveProfile(profile: CachedProfile): void {

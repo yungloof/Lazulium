@@ -8,6 +8,7 @@ import { presenceService } from '../services/social/presence.service';
 import { callsService } from '../services/social/calls.service';
 import { reactionsService } from '../services/social/reactions.service';
 import { groupListsService } from '../services/social/group-lists.service';
+import { friendRequestsService } from '../services/social/friend-requests.service';
 import { handle } from './helpers';
 
 const UUID = /^[0-9a-f-]{36}$/;
@@ -27,7 +28,7 @@ export function registerSocialHandlers(): void {
   handle(IPC_CHANNELS.SOCIAL_UPDATE, (_event, changes: { name?: string | null; settings?: Partial<SocialSettings> }) => {
     if (!changes || typeof changes !== 'object') throw new Error('Alteração inválida.');
     const settings: Partial<SocialSettings> = {};
-    for (const key of ['shareProfile', 'shareActivity', 'sharePlaytime', 'shareAchievements', 'shareReviews', 'shareNowPlaying'] as const) {
+    for (const key of ['shareProfile', 'shareActivity', 'sharePlaytime', 'shareAchievements', 'shareReviews', 'shareNowPlaying', 'findableBySteam'] as const) {
       if (typeof changes.settings?.[key] === 'boolean') settings[key] = changes.settings[key];
     }
     const name = changes.name === null || typeof changes.name === 'string' ? changes.name : undefined;
@@ -74,6 +75,12 @@ export function registerSocialHandlers(): void {
   handle(IPC_CHANNELS.SOCIAL_COMMENT_DELETE, (_event, commentId: unknown) => reactionsService.deleteComment(String(commentId ?? '')));
   handle(IPC_CHANNELS.SOCIAL_NOTIFICATIONS, () => reactionsService.getNotifications());
   handle(IPC_CHANNELS.SOCIAL_NOTIFICATIONS_READ, () => reactionsService.markRead());
+  handle(IPC_CHANNELS.SOCIAL_STEAM_FRIENDS, (_event, force?: boolean) => friendRequestsService.steamFriends(force === true));
+  handle(IPC_CHANNELS.SOCIAL_STEAM_FRIENDS_LOOKUP, (_event, enabled: boolean) => friendRequestsService.setLookup(enabled === true));
+  handle(IPC_CHANNELS.SOCIAL_FRIEND_REQUESTS, (_event, refresh?: boolean) => friendRequestsService.getIncoming(refresh === true));
+  handle(IPC_CHANNELS.SOCIAL_FRIEND_REQUEST_SEND, (_event, userId: string) => friendRequestsService.send(uuid(userId, 'Pessoa inválida.')));
+  handle(IPC_CHANNELS.SOCIAL_FRIEND_REQUEST_ACCEPT, (_event, userId: string) => friendRequestsService.accept(uuid(userId, 'Pessoa inválida.')));
+  handle(IPC_CHANNELS.SOCIAL_FRIEND_REQUEST_DECLINE, (_event, userId: string) => friendRequestsService.decline(uuid(userId, 'Pessoa inválida.')));
 
   handle(IPC_CHANNELS.SOCIAL_PRESENCE_GET, () => presenceService.getState());
   handle(IPC_CHANNELS.SOCIAL_PRESENCE_SET, (_event, status: unknown, durationMs: unknown) => {

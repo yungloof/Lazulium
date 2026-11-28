@@ -1,6 +1,6 @@
 # Política de privacidade do Lazulium
 
-*Última atualização: 28 de novembro de 2026 · vale para o Lazulium 2.6.0 e posteriores (imagens nas resenhas: 3.3.0)*
+*Última atualização: 28 de novembro de 2026 · vale para o Lazulium 2.6.0 e posteriores (imagens nas resenhas: 3.3.0; amigos da Steam e pedidos de amizade: 3.5.0)*
 
 O Lazulium é um app para Windows que junta seus jogos de PC numa biblioteca só. Quem faz e responde por esta política é Lazuli Fool, de forma independente. Contato: **yungloof06@gmail.com**.
 
@@ -30,7 +30,7 @@ Desinstalar não apaga essa pasta, para o histórico não se perder. Para apagar
 
 Para achar os jogos e contar o tempo, o app lê (sem alterar):
 
-- as pastas e arquivos de configuração e instalação da Steam, Epic Games, GOG Galaxy, Battle.net, EA App, Ubisoft Connect, Riot Games, Xbox / Microsoft Store e dos emuladores, incluindo as contas da Steam que já entraram neste PC (nome público e SteamID, para o login de um clique), as coleções locais da Steam (`cloudstorage`) quando você pedir para importar categorias e as capturas da Steam e da Xbox Game Bar;
+- as pastas e arquivos de configuração e instalação da Steam, Epic Games, GOG Galaxy, Battle.net, EA App, Ubisoft Connect, Riot Games, Xbox / Microsoft Store e dos emuladores, incluindo as contas da Steam que já entraram neste PC (nome público e SteamID, para o login de um clique), as coleções locais da Steam (`cloudstorage`) quando você pedir para importar categorias, a lista de amigos que a Steam guarda no PC (`localconfig.vdf`) só se você ligar *Procurar meus amigos da Steam* (seção 4) e as capturas da Steam e da Xbox Game Bar;
 - a lista de programas abertos, para saber quando um jogo da sua biblioteca começou e terminou, inclusive quando você o abre por outro launcher (dá para desligar em *Configurações → Comportamento*). O Lazulium só compara o caminho dos programas com as pastas dos seus jogos; nada disso sai do PC;
 - há quanto tempo não há uso do teclado, mouse ou controle, para descontar o tempo ausente. O Lazulium não registra o que você digita nem onde clica;
 - as pastas de saves dos jogos, só se você ligar o backup (na tela de boas-vindas ou em Configurações) ou escolher uma pasta.
@@ -97,12 +97,16 @@ A conta é opcional e serve para você ver o que seus amigos jogam e eles verem 
 - quem abriu a vitrine de quem (pelo link de 30 minutos), para a vitrine saber em nome de quem curtir e comentar. Some quando o link vence;
 - quem você silenciou em *Dar um tempo* (e até quando) e quem você bloqueou. Só você vê: a outra pessoa não recebe aviso. O silêncio com prazo some sozinho quando vence; desbloquear apaga o bloqueio;
 - a lista de amigos e os códigos de convite (valem 7 dias);
+- os pedidos de amizade: quem pediu, para quem e quando. Somem quando a pessoa aceita ou recusa, quando quem pediu desiste, quando um bloqueia o outro ou depois de 90 dias;
+- quantas vezes você procurou seus amigos da Steam na hora atual (só o número, para limitar abusos), apagado na hora seguinte;
 - a sessão de login, guardada só como uma impressão (hash) do código, que vence em 180 dias;
 - **se você ligar a sincronização entre PCs** (chave própria em *Configurações → Contas*, **desligada por padrão** neste PC): uma cópia privada dos seus registros do Diário (status, nota, datas, resenha, anotações pessoais e jogos adicionados à mão no Diário com nome, plataforma, horas registradas e capa pública), das suas listas e tier lists, das suas categorias (nome, regras e jogos pelos códigos públicos) e dos seus favoritos, junto das datas de alteração e marcas de exclusão. Essa cópia fica presa à sua conta só para sincronizar seus aparelhos: **nenhum amigo vê**. Você pode apagar a cópia sincronizada no servidor a qualquer momento sem apagar sua conta nem o que está no PC.
 
+**Amigos da Steam.** Se você ligar *Procurar meus amigos da Steam* (na aba Amigos ou em *Configurações → Contas*; **desligado por padrão**, vale só neste PC), o app lê a lista de amigos que a Steam guarda no seu PC e manda ao servidor os SteamIDs dela (até 2.000). O servidor responde quais dessas contas usam o Lazulium, com o nome e o avatar da conta Lazulium, e **não guarda a lista**. Do outro lado, quem tem você na lista de amigos da Steam e liga essa busca te vê como sugestão e pode te mandar um pedido de amizade; para não aparecer, desligue *Amigos da Steam podem me encontrar* (ligado por padrão). O servidor não tem como conferir que os SteamIDs enviados são mesmo amigos de quem perguntou, por isso cada conta só pode procurar 20 vezes por hora.
+
 **O que nunca vai:** e-mail, senha, nome de registro, caminhos e arquivos do seu PC, saves, capturas (a não ser as que você mesmo põe numa resenha) e a lista de desejos. Para amigos, as anotações do Diário, categorias e marcações individuais de favorito nunca são mostradas.
 
-**Quem vê.** Só as pessoas que viraram suas amigas com o seu código de convite (ou você com o delas) veem o que você escolher compartilhar; a sincronização entre PCs é só sua e não aparece para ninguém. Não existe perfil público nem busca de pessoas. Cada chave desligada some do feed e do seu perfil para os amigos na hora, e o app para de enviar aquele tipo de evento.
+**Quem vê.** Só as pessoas que viraram suas amigas com o seu código de convite (ou você com o delas) ou com um pedido de amizade aceito veem o que você escolher compartilhar; a sincronização entre PCs é só sua e não aparece para ninguém. Não existe perfil público nem busca de pessoas por nome; sem código, só dá para te achar pela lista de amigos da Steam (acima). Cada chave desligada some do feed e do seu perfil para os amigos na hora, e o app para de enviar aquele tipo de evento.
 
 **Sair e apagar.** *Sair* encerra a sessão neste PC e mantém a conta. *Apagar conta Lazulium* (em *Configurações → Contas*) remove do servidor (e da VPS, se houver fundo guardado), na hora, tudo da lista acima, inclusive as amizades. Se a VPS estiver fora do ar na hora, o servidor tenta apagar de hora em hora até conseguir. O que está no seu PC continua.
 
