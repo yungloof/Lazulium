@@ -6,13 +6,13 @@ Da versão mais nova para a mais antiga.
 
 ## 3.5.0 — 28 de novembro de 2026
 
-Seus amigos da Steam que já usam o Lazulium aparecem na aba Amigos, prontos para adicionar sem código de convite.
+Quem é seu amigo na Steam e já usa o Lazulium aparece na aba Amigos para você adicionar sem código de convite.
 
 ### Novidades
 
 - **Amigos da Steam no Lazulium.** Na aba Amigos, toque em *Mostrar meus amigos da Steam* para ver quem da sua lista da Steam já usa o Lazulium e mande um pedido de amizade com um clique. A busca só acontece se você pedir, e dá para ligar ou desligar em *Configurações → Contas*.
-- **Pedidos de amizade.** Quando alguém te pede, chega um aviso e um número na aba Amigos: é só aceitar ou recusar, e quem pediu não fica sabendo da recusa. Se os dois pedirem um ao outro, a amizade sai na hora.
-- **Você escolhe se quer ser encontrado.** Em *Configurações → Contas*, *Amigos da Steam podem me encontrar* decide se você aparece como sugestão para os seus amigos da Steam.
+- **Pedidos de amizade.** Quando alguém te pede, chega um aviso e um número na aba Amigos: é só aceitar ou recusar, e quem pediu não fica sabendo da recusa. Se cada pessoa mandar pedido para a outra, a amizade sai na hora.
+- **Você escolhe se aparece.** Em *Configurações → Contas*, *Amigos da Steam podem me encontrar* decide se você aparece como sugestão para os seus amigos da Steam.
 
 ### Correções
 

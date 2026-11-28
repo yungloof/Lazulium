@@ -203,7 +203,7 @@ export const SteamFriendsBox: React.FC<{ friendIds: Set<string>; onFriendAdded: 
       ) : result.state === 'no-steam' ? (
         <p className="px-1 py-1 text-xs text-slate-400">Não achei a lista de amigos da Steam neste PC. Entre na Steam com a mesma conta do Lazulium e procure de novo.</p>
       ) : people.length === 0 ? (
-        <p className="px-1 py-1 text-xs text-slate-400">Nenhuma sugestão agora. Quando outro amigo da Steam entrar no Lazulium, ele aparece aqui.</p>
+        <p className="px-1 py-1 text-xs text-slate-400">Nenhuma sugestão agora. Quando mais alguém da sua lista da Steam entrar no Lazulium, aparece aqui.</p>
       ) : (
         <ul>
           {shown.map((p) => (
