@@ -1021,6 +1021,29 @@ test('curtidas e comentários: só amigos do dono, contagens, avisos e respostas
   assert.equal((await viaPage.json()).comments[0].user.id, b.user.id);
   assert.equal((await worker.fetch(new Request(`https://social.test/v1/view/${'x'.repeat(30)}/like`, { method: 'POST', body: JSON.stringify(list) }), s.env)).status, 401);
 
+  // No app a vitrine fica numa moldura isolada: os pedidos saem com Origin "null" e precisam da permissão do servidor
+  const fromFrame = (path, init = {}) => worker.fetch(new Request(`${link}${path}`, { ...init, headers: { Origin: 'null', ...(init.headers ?? {}) } }), s.env);
+  const preflight = await fromFrame('/summary', { method: 'OPTIONS', headers: { 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'), 'null');
+  assert.match(preflight.headers.get('Access-Control-Allow-Methods'), /POST/);
+  assert.match(preflight.headers.get('Access-Control-Allow-Headers'), /Content-Type/i);
+  const framed = await fromFrame('/like', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list) });
+  assert.equal(framed.status, 200);
+  assert.equal(framed.headers.get('Access-Control-Allow-Origin'), 'null');
+  assert.equal(framed.headers.get('Content-Type'), 'application/json; charset=utf-8');
+  // Erro também é legível pela página (ela mostra "o link venceu")
+  const expired = await worker.fetch(new Request(`https://social.test/v1/view/${'x'.repeat(30)}/summary`, { method: 'POST', headers: { Origin: 'null' }, body: '{}' }), s.env);
+  assert.equal(expired.status, 401);
+  assert.equal(expired.headers.get('Access-Control-Allow-Origin'), 'null');
+  assert.equal((await expired.json()).error, 'link_expired');
+  // Só nessas rotas e só para a moldura: outros sites e o resto da API continuam sem permissão
+  assert.equal((await fromFrame('/like', { method: 'POST', headers: { Origin: 'https://site-qualquer.test', 'Content-Type': 'application/json' }, body: JSON.stringify(list) })).headers.get('Access-Control-Allow-Origin'), null);
+  const api = await worker.fetch(new Request('https://social.test/v1/me', { headers: { Origin: 'null', Authorization: `Bearer ${b.token}` } }), s.env);
+  assert.equal(api.headers.get('Access-Control-Allow-Origin'), null);
+  assert.equal((await worker.fetch(new Request(link, { headers: { Origin: 'null' } }), s.env)).headers.get('Access-Control-Allow-Origin'), null);
+  await fromFrame('/like', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...list, like: false }) });
+
   // O link da vitrine de A só vale na vitrine de A: nada em C, mesmo C sendo amigo de B
   await befriend(s, b, c);
   const other = { owner: c.user.id, kind: 'review', target: 't:celeste', title: 'Celeste' };

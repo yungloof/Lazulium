@@ -549,7 +549,9 @@
       node.append(box);
       const draw = (t) => {
         const text = el('textarea', { rows: '1', maxlength: '1000', placeholder: own ? 'Responder' : 'Escreva um comentário', 'aria-label': 'Comentário' });
-        const send = el('button', { type: 'submit', class: 'send' }, 'Enviar');
+        // Botão comum, não de envio: no app a página fica numa moldura isolada que bloqueia envio de formulário
+        // (sem allow-forms), e o clique em "Enviar" não faria nada
+        const send = el('button', { type: 'button', class: 'send' }, 'Enviar');
         const form = el('form', null, text, send);
         const submit = async (e) => {
           if (e) e.preventDefault();
@@ -559,7 +561,7 @@
             apply(await api('POST', 'comments', { ...plain(target), text: text.value, title: target.title }), true);
           } catch (err) { send.disabled = false; fail(err); }
         };
-        form.addEventListener('submit', submit);
+        send.addEventListener('click', submit);
         text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) submit(e); });
         const comments = t.comments.map((c) => {
           const mine = c.user.id === SOCIAL.viewerId;

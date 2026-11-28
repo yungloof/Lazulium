@@ -2077,6 +2077,22 @@ async function isRateLimited(request, env, key) {
   return !success;
 }
 
+// Curtir e comentar pela vitrine (o link vale como login de quem abriu)
+const VIEW_SOCIAL_PATH = /^\/v1\/view\/([A-Za-z0-9_-]{20,64})\/(summary|thread|like|comments)(?:\/([0-9a-f-]{36}))?$/;
+
+// No app, a vitrine do amigo abre numa moldura isolada (sandbox sem allow-same-origin): os pedidos dela saem com
+// Origin "null", e o navegador só entrega a resposta com estes cabeçalhos. Aberta direto no navegador, a página
+// está na mesma origem e não precisa deles. Só essas rotas, que se autenticam pelo link e não por cookie.
+const SANDBOXED_VIEW_CORS = {
+  'Access-Control-Allow-Origin': 'null',
+  'Access-Control-Allow-Methods': 'GET, POST, DELETE',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Max-Age': '600',
+  Vary: 'Origin'
+};
+const isSandboxedView = (request) =>
+  request.headers.get('Origin') === 'null' && VIEW_SOCIAL_PATH.test(new URL(request.url).pathname.replace(/\/+$/, ''));
+
 async function route(request, env) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
@@ -2090,7 +2106,7 @@ async function route(request, env) {
   if (reviewImageGet && request.method === 'GET') return handleReviewImageGet(env, reviewImageGet[1]);
   const view = path.match(/^\/v1\/view\/([A-Za-z0-9_-]{20,64})$/);
   if (view && request.method === 'GET') return handleView(env, view[1]);
-  const viewSocial = path.match(/^\/v1\/view\/([A-Za-z0-9_-]{20,64})\/(summary|thread|like|comments)(?:\/([0-9a-f-]{36}))?$/);
+  const viewSocial = path.match(VIEW_SOCIAL_PATH);
   if (viewSocial) {
     if (await isRateLimited(request, env, `view:${viewSocial[1]}`)) return json({ error: 'rate_limited' }, 429);
     const { viewerId, ownerId } = await viewerOf(env, viewSocial[1]);
@@ -2161,15 +2177,26 @@ async function route(request, env) {
   return json({ error: 'not_found' }, 404);
 }
 
+async function respond(request, env) {
+  try {
+    return await route(request, env);
+  } catch (err) {
+    if (err instanceof HttpError) return json({ error: err.code }, err.status);
+    console.error(`Erro inesperado: ${err?.name ?? 'Error'}: ${String(err?.message ?? '')}`);
+    return json({ error: 'internal_error' }, 500);
+  }
+}
+
 export default {
   async fetch(request, env) {
-    try {
-      return await route(request, env);
-    } catch (err) {
-      if (err instanceof HttpError) return json({ error: err.code }, err.status);
-      console.error(`Erro inesperado: ${err?.name ?? 'Error'}: ${String(err?.message ?? '')}`);
-      return json({ error: 'internal_error' }, 500);
-    }
+    if (!isSandboxedView(request)) return respond(request, env);
+    // Pergunta prévia do navegador (POST com JSON e DELETE): responde sem gastar banco nem limite
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: SANDBOXED_VIEW_CORS });
+    // Erros também levam os cabeçalhos, para a página ler o motivo (link vencido, limite de comentários)
+    const response = await respond(request, env);
+    const headers = new Headers(response.headers);
+    for (const [name, value] of Object.entries(SANDBOXED_VIEW_CORS)) headers.set(name, value);
+    return new Response(response.body, { status: response.status, headers });
   },
   // De hora em hora (gatilho no wrangler.toml; no server.mjs, um setInterval)
   async scheduled(_event, env) {
