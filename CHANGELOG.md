@@ -4,6 +4,16 @@ Da versão mais nova para a mais antiga.
 
 ---
 
+## 3.7.1 — 13 de dezembro de 2026
+
+O Lazulium não disputa mais o PC com o jogo na hora de conferir os saves.
+
+### Correções
+
+- **PC pesado logo depois de abrir um jogo.** Uma vez por dia o Lazulium confere os saves de todos os jogos para o backup automático, e essa conferência podia cair bem em cima do jogo que você tinha acabado de abrir. Agora ela espera o jogo fechar e continua depois.
+
+---
+
 ## 3.7.0 — 12 de dezembro de 2026
 
 Clipar: salve os últimos segundos do jogo com uma tecla, veja os vídeos na galeria e guarde os melhores no Diário.
