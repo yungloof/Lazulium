@@ -31,8 +31,8 @@ Não pede senha nem chave de API (os logins são nos sites oficiais), não tem p
 
    | Arquivo | |
    |---|---|
-   | **`Lazulium-Setup-3.6.0.exe`** *(recomendado)* | Instala, cria atalhos e se atualiza sozinho. Não precisa de administrador. |
-   | `Lazulium-Portable-3.6.0.exe` | Um arquivo só, sem instalar. Abre um pouco mais devagar. |
+   | **`Lazulium-Setup-3.7.0.exe`** *(recomendado)* | Instala, cria atalhos e se atualiza sozinho. Não precisa de administrador. |
+   | `Lazulium-Portable-3.7.0.exe` | Um arquivo só, sem instalar. Abre um pouco mais devagar. |
 
 2. Se o navegador disser que o arquivo "não é baixado com frequência", escolha **Manter** (no Edge: **…** → **Manter** → **Mostrar mais** → **Manter mesmo assim**).
 
@@ -62,7 +62,8 @@ Pelo **Configurações do Windows → Aplicativos**, como qualquer programa. Os 
 - **Diário:** status (Jogando, Contínuo, Zerado, 100%, Pausado, Abandonado, Quero jogar), nota, datas, resenha com imagens no meio do texto (capturas ou imagens do PC) e anotações. Jogo de console também entra e exporta em JSON ou CSV. Dá para importar a página salva do Your Gamer Profile ou do Backloggd, ou uma cópia do Diário.
 - **Conquistas:** Steam, RetroAchievements, marcadas à mão ou criadas por você.
 - **Capas e artes:** capas e fundos chegam sozinhos sem precisar de conta; conecte o SteamGridDB se quiser escolher entre mais artes, logos e ícones.
-- **Capturas:** as da Steam (`F12`), as da Xbox Game Bar e as do próprio Lazulium (`Ctrl+F12` no jogo).
+- **Capturas e clipes:** as capturas da Steam (`F12`), as da Xbox Game Bar e as do próprio Lazulium (`Ctrl+F12` no jogo, ou a tecla e os botões do controle que você escolher), com aviso na tela e som quando salva.
+- **Clipar:** com *Gravar para clipar* ligado, uma tecla (`Ctrl+F10`) salva os últimos 15 segundos, 30 segundos ou 1 minuto do jogo em vídeo, com o som do PC e, se você quiser, o microfone. Os clipes aparecem na galeria do jogo e podem ir para o Diário.
 - **Backup de saves** no PC (`.zip` conferido) e no Google Drive, com restauração em um clique.
 - **Perfil** com fundo contínuo, painéis translúcidos, GIF ou vídeo (`WEBM`/`MP4`) de fundo e retrospectiva do ano. Vira página na internet só se você pedir.
 - **Amigos (opcional):** entre com a Steam sem nova senha para ver o feed e o "Jogando agora" dos amigos em qualquer loja, adicionar os amigos da Steam que já usam o Lazulium, receber avisos quando alguém começa a jogar, comparar bibliotecas e abrir a vitrine do perfil (com GIFs e vídeos de até 50 MB).

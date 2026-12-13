@@ -4,6 +4,32 @@ Da versão mais nova para a mais antiga.
 
 ---
 
+## 3.7.0 — 12 de dezembro de 2026
+
+Clipar: salve os últimos segundos do jogo com uma tecla, veja os vídeos na galeria e guarde os melhores no Diário.
+
+### Novidades
+
+- **Clipar.** Ligue *Gravar para clipar* em *Configurações → Comportamento* e, com o jogo aberto pelo Lazulium, aperte a tecla (Ctrl+F10 se você não mudar) para salvar o que acabou de acontecer. Você escolhe 15 segundos, 30 segundos ou 1 minuto, e o clipe sai em MP4 a 60 quadros por segundo com o som do PC. Se quiser a sua voz junto, ligue *Gravar o microfone*. Os clipes ficam em *Vídeos → Lazuli → Clipes* e na galeria do jogo.
+- **Aviso de captura e de clipe.** Quando um print ou um clipe é salvo, aparece um cartão no canto da tela, por cima do jogo, e toca um som curto. Dá para desligar o cartão, o som ou os dois, e o botão *Testar aviso* mostra como fica.
+- **Atalhos do seu jeito.** A tecla de captura e a de clipar agora são livres: clique na tecla e aperte a combinação que quiser. Também dá para capturar e clipar pelo controle, apertando dois botões juntos (por exemplo Select + RB).
+- **Vídeos na galeria.** A galeria do jogo e a aba Capturas mostram os clipes e os vídeos do gravador do Windows, com player. *Anexar imagens ou vídeos* também aceita vídeo.
+- **Clipes no Diário.** Na ficha do jogo, abaixo da resenha, *Anexar clipe* deixa os melhores clipes junto do que você escreveu.
+- **Editar e comprimir.** Com o LazuliCut 2.1.0 ou o Lazuli Converter 3.1.0 (ou mais novos) instalados, aparecem *Editar no Cut* e *Comprimir para mandar* em cima do vídeo.
+
+### Correções
+
+- **Data do Diário.** Ao digitar a data em *Comecei em* ou *Terminei em*, o campo apagava o que você tinha digitado. Agora ele espera a data ficar completa.
+
+### Bom saber
+
+- O Clipar vem desligado. Ligado, ele guarda o último minuto do jogo na memória e usa um pouco da placa de vídeo; nada vira arquivo nem sai do PC até você clipar. Os clipes anexados ao Diário ficam só neste PC.
+- Em jogo de tela cheia exclusiva, o cartão de aviso não aparece (nenhum programa consegue desenhar ali): quem avisa é o som. Em tela cheia sem borda, o cartão aparece.
+- Os atalhos pelo controle valem para controle Xbox e para os que a Steam apresenta como Xbox.
+- O Clipar é novo: se o jogo ficar mais pesado com ele ligado ou algum clipe sair estranho, conte para a gente.
+
+---
+
 ## 3.6.0 — 7 de dezembro de 2026
 
 A sua biblioteca no celular pelo Moonlight, e o Lazulium com a cara da família Lazuli.
